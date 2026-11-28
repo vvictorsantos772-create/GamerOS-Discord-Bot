@@ -21,7 +21,7 @@ const DOWNLOAD_URL = process.env.DOWNLOAD_URL || 'https://drive.google.com/file/
 const PAYER_DOMAIN = process.env.PAYER_EMAIL_DOMAIN || 'gameros.app';
 
 const PLANS = {
-  basico: { label: 'Básico', plan: 'free', price: 1, blurb: 'Otimização completa, monitor, limpeza e privacidade (sem clipes/GIF).' }, /* TESTE R$1 — reverter para: Number(process.env.PRICE_BASICO || 30) */
+  basico: { label: 'Básico', plan: 'free', price: Number(process.env.PRICE_BASICO || 30), blurb: 'Otimização completa, monitor, limpeza e privacidade (sem clipes/GIF).' },
   pro: { label: 'Pro', plan: 'pro', price: Number(process.env.PRICE_PRO || 40), blurb: 'Tudo do Básico + clipagem/gravação e GIF no painel.' },
 };
 
@@ -191,7 +191,7 @@ process.on('unhandledRejection', (e) => console.error('Rejeição não tratada:'
 const KEEPALIVE_PORT = process.env.PORT || 3000;
 http.createServer((req, res) => {
   res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
-  res.end('GamerOS Loja: bot online. (modo teste v2)');
+  res.end('GamerOS Loja: bot online.');
 }).listen(KEEPALIVE_PORT, () => console.log('Keep-alive HTTP na porta', KEEPALIVE_PORT));
 
 client.login(DISCORD_TOKEN);

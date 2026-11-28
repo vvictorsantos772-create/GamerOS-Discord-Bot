@@ -191,7 +191,7 @@ process.on('unhandledRejection', (e) => console.error('Rejeição não tratada:'
 const KEEPALIVE_PORT = process.env.PORT || 3000;
 http.createServer((req, res) => {
   res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
-  res.end('GamerOS Loja: bot online. (modo teste)');
+  res.end('GamerOS Loja: bot online. (modo teste v2)');
 }).listen(KEEPALIVE_PORT, () => console.log('Keep-alive HTTP na porta', KEEPALIVE_PORT));
 
 client.login(DISCORD_TOKEN);

@@ -19,6 +19,7 @@ const BOT_API_KEY = process.env.BOT_API_KEY;
 // o app só funciona com chave). Pode ser sobrescrito pela variável de ambiente DOWNLOAD_URL.
 const DOWNLOAD_URL = process.env.DOWNLOAD_URL || 'https://drive.google.com/file/d/1dpD46JzHsE5Z4NTFIrCDGDybwDzqNVET/view?usp=sharing';
 const PAYER_DOMAIN = process.env.PAYER_EMAIL_DOMAIN || 'gameros.app';
+const VERIFIED_ROLE_NAME = process.env.VERIFIED_ROLE_NAME || 'Membro';
 
 const PLANS = {
   basico: { label: 'Básico', plan: 'free', price: Number(process.env.PRICE_BASICO || 30), blurb: 'Otimização completa, monitor, limpeza e privacidade (sem clipes/GIF).' },
@@ -56,6 +57,32 @@ function buttonsRow() {
 
 function errEmbed(msg) {
   return new EmbedBuilder().setColor(0xff4d4d).setDescription('⚠️ ' + msg);
+}
+
+// ----------------- Verificação (ganha cargo ao clicar) -----------------
+// Acha o cargo de membro verificado; cria se não existir (precisa da permissão "Gerenciar Cargos").
+async function ensureVerifiedRole(guild) {
+  let role = guild.roles.cache.find((r) => r.name === VERIFIED_ROLE_NAME);
+  if (!role) {
+    role = await guild.roles.create({
+      name: VERIFIED_ROLE_NAME,
+      color: 0x39d98a,
+      mentionable: false,
+      reason: 'Cargo de membro verificado (GamerOS)',
+    });
+  }
+  return role;
+}
+
+function verifyPanel() {
+  const embed = new EmbedBuilder()
+    .setTitle('✅ Verificação')
+    .setColor(0x39d98a)
+    .setDescription('Bem-vindo(a)! Clique em **Verificar** para liberar o acesso ao servidor (incluindo a loja).');
+  const row = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId('verify').setLabel('✅ Verificar').setStyle(ButtonStyle.Success),
+  );
+  return { embeds: [embed], components: [row] };
 }
 
 async function safeEdit(interaction, payload) {
@@ -149,6 +176,8 @@ client.once(Events.ClientReady, async (c) => {
     new SlashCommandBuilder().setName('comprar').setDescription('Comprar acesso ao GamerOS (Básico ou Pro).').toJSON(),
     new SlashCommandBuilder().setName('vender').setDescription('Publicar o painel de vendas neste canal (apenas admins).')
       .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild).toJSON(),
+    new SlashCommandBuilder().setName('setup-verificacao').setDescription('Publicar o painel de verificação neste canal (apenas admins).')
+      .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild).toJSON(),
   ];
   try {
     if (GUILD_ID) await c.application.commands.set(commands, GUILD_ID);
@@ -166,10 +195,35 @@ client.on(Events.InteractionCreate, async (interaction) => {
       } else if (interaction.commandName === 'vender') {
         await interaction.channel.send({ embeds: [panelEmbed()], components: [buttonsRow()] });
         await interaction.reply({ flags: MessageFlags.Ephemeral, content: '✅ Painel de vendas publicado neste canal.' });
+      } else if (interaction.commandName === 'setup-verificacao') {
+        try {
+          await ensureVerifiedRole(interaction.guild);
+        } catch (e) {
+          console.error('setup-verificacao (cargo):', e.message);
+          await interaction.reply({ flags: MessageFlags.Ephemeral, embeds: [errEmbed('Preciso da permissão "Gerenciar Cargos" para criar/dar o cargo. Reconvide o bot com o link que o dev te passou (que inclui essa permissão) e tente de novo.')] });
+          return;
+        }
+        await interaction.channel.send(verifyPanel());
+        await interaction.reply({ flags: MessageFlags.Ephemeral, content: '✅ Painel de verificação publicado neste canal.' });
       }
     } else if (interaction.isButton()) {
       if (interaction.customId === 'buy_basico') await startPurchase(interaction, 'basico');
       else if (interaction.customId === 'buy_pro') await startPurchase(interaction, 'pro');
+      else if (interaction.customId === 'verify') {
+        await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+        try {
+          const role = await ensureVerifiedRole(interaction.guild);
+          if (interaction.member.roles.cache.has(role.id)) {
+            await interaction.editReply('Você já está verificado! ✅ Use **/comprar** quando quiser.');
+          } else {
+            await interaction.member.roles.add(role);
+            await interaction.editReply(`✅ Verificado! Cargo **${role.name}** liberado. Agora você vê a loja — use **/comprar**.`);
+          }
+        } catch (e) {
+          console.error('Erro na verificação:', e.message);
+          await interaction.editReply('❌ Não consegui te dar o cargo. Avise o admin: o bot precisa da permissão **Gerenciar Cargos** e o cargo dele tem que ficar **acima** do cargo de membro na lista.');
+        }
+      }
     }
   } catch (e) {
     console.error('Erro na interação:', e.message);

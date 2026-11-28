@@ -196,14 +196,21 @@ client.on(Events.InteractionCreate, async (interaction) => {
         await interaction.channel.send({ embeds: [panelEmbed()], components: [buttonsRow()] });
         await interaction.reply({ flags: MessageFlags.Ephemeral, content: '✅ Painel de vendas publicado neste canal.' });
       } else if (interaction.commandName === 'setup-verificacao') {
+        let role;
         try {
-          await ensureVerifiedRole(interaction.guild);
+          role = await ensureVerifiedRole(interaction.guild);
         } catch (e) {
           console.error('setup-verificacao (cargo):', e.message);
-          await interaction.reply({ flags: MessageFlags.Ephemeral, embeds: [errEmbed('Preciso da permissão "Gerenciar Cargos" para criar/dar o cargo. Reconvide o bot com o link que o dev te passou (que inclui essa permissão) e tente de novo.')] });
+          await interaction.reply({ flags: MessageFlags.Ephemeral, embeds: [errEmbed('Não consegui criar/achar o cargo. Preciso da permissão **Gerenciar Cargos** e meu cargo precisa estar **acima** do cargo de membro. (' + e.message + ')')] });
           return;
         }
-        await interaction.channel.send(verifyPanel());
+        try {
+          await interaction.channel.send(verifyPanel());
+        } catch (e) {
+          console.error('setup-verificacao (publicar painel):', e.message);
+          await interaction.reply({ flags: MessageFlags.Ephemeral, embeds: [errEmbed(`O cargo **${role.name}** está pronto, mas não consegui publicar o painel NESTE canal. Me dê permissão de **Enviar Mensagens** e **Inserir Links** aqui, ou rode o /setup-verificacao em outro canal.`)] });
+          return;
+        }
         await interaction.reply({ flags: MessageFlags.Ephemeral, content: '✅ Painel de verificação publicado neste canal.' });
       }
     } else if (interaction.isButton()) {

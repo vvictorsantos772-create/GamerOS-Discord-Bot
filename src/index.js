@@ -15,7 +15,9 @@ const GUILD_ID = process.env.DISCORD_GUILD_ID || '';
 const MP_TOKEN = process.env.MP_ACCESS_TOKEN;
 const SERVER_URL = process.env.LICENSE_SERVER_URL;
 const BOT_API_KEY = process.env.BOT_API_KEY;
-const DOWNLOAD_URL = process.env.DOWNLOAD_URL || '';
+// Link para baixar o app, enviado junto com a chave na entrega. Não é segredo (download é público;
+// o app só funciona com chave). Pode ser sobrescrito pela variável de ambiente DOWNLOAD_URL.
+const DOWNLOAD_URL = process.env.DOWNLOAD_URL || 'https://drive.google.com/file/d/1dpD46JzHsE5Z4NTFIrCDGDybwDzqNVET/view?usp=sharing';
 const PAYER_DOMAIN = process.env.PAYER_EMAIL_DOMAIN || 'gameros.app';
 
 const PLANS = {
@@ -128,7 +130,7 @@ async function deliver(interaction, plan, paymentId) {
       { name: `Chave ${plan.label}`, value: '```' + key + '```' },
       { name: 'Como ativar', value: '1. Abra o **GamerOS Panel ULTRA**.\n2. Na tela de ativação (ou em **Configurações → Licença**), cole a chave.\n3. Clique em **Ativar**. A chave trava neste PC.' },
     );
-  if (DOWNLOAD_URL) dm.addFields({ name: 'Baixar o app', value: DOWNLOAD_URL });
+  if (DOWNLOAD_URL) dm.addFields({ name: '📥 Baixar o app', value: `${DOWNLOAD_URL}\n\nBaixe o .zip, **extraia a pasta** e abra o **GamerOSPanel.exe** de dentro dela. Se o Windows mostrar "app desconhecido", clique em **Mais informações → Executar assim mesmo** (é o seu próprio app, não é vírus).` });
 
   let dmOk = true;
   try { await interaction.user.send({ embeds: [dm] }); } catch { dmOk = false; }

@@ -18,12 +18,19 @@ const BOT_API_KEY = process.env.BOT_API_KEY;
 // Link para baixar o app, enviado junto com a chave na entrega. Não é segredo (download é público;
 // o app só funciona com chave). Pode ser sobrescrito pela variável de ambiente DOWNLOAD_URL.
 const DOWNLOAD_URL = process.env.DOWNLOAD_URL || 'https://drive.google.com/file/d/1dpD46JzHsE5Z4NTFIrCDGDybwDzqNVET/view?usp=sharing';
+// Link do INSTALADOR GamerOS (Lite/Gamer/Extreme). Não é segredo (só funciona com chave).
+// Pode ser sobrescrito pela variável de ambiente INSTALLER_DOWNLOAD_URL.
+const INSTALLER_DOWNLOAD_URL = process.env.INSTALLER_DOWNLOAD_URL || 'https://drive.google.com/file/d/11LH8UvDOjo1wGu_lk17CeJRqIamB8S78/view?usp=sharing';
 const PAYER_DOMAIN = process.env.PAYER_EMAIL_DOMAIN || 'gameros.app';
 const VERIFIED_ROLE_NAME = process.env.VERIFIED_ROLE_NAME || 'Membro';
 
 const PLANS = {
   basico: { label: 'Básico', plan: 'free', price: Number(process.env.PRICE_BASICO || 30), blurb: 'Otimização completa, monitor, limpeza e privacidade (sem clipes/GIF).' },
   pro: { label: 'Pro', plan: 'pro', price: Number(process.env.PRICE_PRO || 40), blurb: 'Tudo do Básico + clipagem/gravação e GIF no painel.' },
+  // Instalador GamerOS (produto separado; aplica o GamerOS sobre o Windows oficial). A chave só abre a versão comprada.
+  oslite: { label: 'OS Lite', plan: 'os-lite', installer: true, price: Number(process.env.PRICE_OS_LITE || 5), blurb: 'Windows leve e limpo para o dia a dia: tira propagandas, apps inúteis e telemetria básica.' },
+  osgamer: { label: 'OS Gamer', plan: 'os-gamer', installer: true, price: Number(process.env.PRICE_OS_GAMER || 10), blurb: 'Windows otimizado para jogos e live. Não mexe em nada do FiveM.' },
+  osextreme: { label: 'OS Extreme', plan: 'os-extreme', installer: true, price: Number(process.env.PRICE_OS_EXTREME || 15), blurb: 'FPS máximo: desliga tudo que não for usado (Xbox, impressora, serviços extras).' },
 };
 
 // Só o token do Discord é obrigatório para LIGAR o bot. O pagamento (Mercado Pago) e a entrega
@@ -53,6 +60,34 @@ function buttonsRow() {
     new ButtonBuilder().setCustomId('buy_basico').setLabel(`Comprar Básico (${brl(PLANS.basico.price)})`).setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId('buy_pro').setLabel(`Comprar Pro (${brl(PLANS.pro.price)})`).setStyle(ButtonStyle.Success),
   );
+}
+
+function osEmbed() {
+  return new EmbedBuilder()
+    .setTitle('🖥️ Instalador GamerOS — Lite · Gamer · Extreme')
+    .setColor(0xff7043)
+    .setDescription('Instale o Windows **oficial** e rode o instalador GamerOS: ele otimiza o sistema inteiro de uma vez (com ponto de restauração).')
+    .addFields(
+      { name: `OS Lite — ${brl(PLANS.oslite.price)}`, value: PLANS.oslite.blurb },
+      { name: `OS Gamer — ${brl(PLANS.osgamer.price)}`, value: PLANS.osgamer.blurb },
+      { name: `OS Extreme — ${brl(PLANS.osextreme.price)}`, value: PLANS.osextreme.blurb },
+      { name: 'Seguro para competitivo', value: 'Nenhuma versão mexe em **Vanguard (Valorant)**, **anti-cheat da GC (CS2)**, Isolamento de Núcleo/VBS/HVCI, TPM ou Secure Boot. Produto separado do GamerOS Panel. A chave trava em **1 PC**.' },
+    );
+}
+
+function osButtonsRow() {
+  return new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId('buy_oslite').setLabel(`OS Lite (${brl(PLANS.oslite.price)})`).setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId('buy_osgamer').setLabel(`OS Gamer (${brl(PLANS.osgamer.price)})`).setStyle(ButtonStyle.Primary),
+    new ButtonBuilder().setCustomId('buy_osextreme').setLabel(`OS Extreme (${brl(PLANS.osextreme.price)})`).setStyle(ButtonStyle.Danger),
+  );
+}
+
+// Loja completa: painel (Básico/Pro) + instalador (Lite/Gamer/Extreme).
+// Os botões do instalador só aparecem quando existe o link de download (INSTALLER_DOWNLOAD_URL).
+function shopMessage() {
+  if (!INSTALLER_DOWNLOAD_URL) return { embeds: [panelEmbed()], components: [buttonsRow()] };
+  return { embeds: [panelEmbed(), osEmbed()], components: [buttonsRow(), osButtonsRow()] };
 }
 
 function errEmbed(msg) {
@@ -155,9 +190,14 @@ async function deliver(interaction, plan, paymentId) {
     .setDescription('Obrigado pela compra! Aqui está a sua chave de acesso:')
     .addFields(
       { name: `Chave ${plan.label}`, value: '```' + key + '```' },
-      { name: 'Como ativar', value: '1. Abra o **GamerOS Panel ULTRA**.\n2. Na tela de ativação (ou em **Configurações → Licença**), cole a chave.\n3. Clique em **Ativar**. A chave trava neste PC.' },
     );
-  if (DOWNLOAD_URL) dm.addFields({ name: '📥 Baixar o app', value: `${DOWNLOAD_URL}\n\nBaixe o .zip, **extraia a pasta** e abra o **GamerOSPanel.exe** de dentro dela. Se o Windows mostrar "app desconhecido", clique em **Mais informações → Executar assim mesmo** (é o seu próprio app, não é vírus).` });
+  if (plan.installer) {
+    dm.addFields({ name: 'Como usar', value: '1. Instale/formate com o **Windows oficial** (10 ou 11).\n2. Abra o **GamerOS-Instalador.exe** (clique em **Sim** no aviso de administrador).\n3. Cole a chave e clique em **Ativar**. Ele mostra tudo o que vai mudar.\n4. Clique em **Aplicar** (cria ponto de restauração antes) e reinicie no final. A chave trava neste PC.' });
+    dm.addFields({ name: '📥 Baixar o instalador', value: INSTALLER_DOWNLOAD_URL || 'O vendedor vai te mandar o link do instalador em instantes.' });
+  } else {
+    dm.addFields({ name: 'Como ativar', value: '1. Abra o **GamerOS Panel ULTRA**.\n2. Na tela de ativação (ou em **Configurações → Licença**), cole a chave.\n3. Clique em **Ativar**. A chave trava neste PC.' });
+  }
+  if (!plan.installer && DOWNLOAD_URL) dm.addFields({ name: '📥 Baixar o app', value: `${DOWNLOAD_URL}\n\nBaixe o .zip, **extraia a pasta** e abra o **GamerOSPanel.exe** de dentro dela. Se o Windows mostrar "app desconhecido", clique em **Mais informações → Executar assim mesmo** (é o seu próprio app, não é vírus).` });
 
   let dmOk = true;
   try { await interaction.user.send({ embeds: [dm] }); } catch { dmOk = false; }
@@ -173,7 +213,7 @@ const client = new Client({ intents: [GatewayIntentBits.Guilds] });
 
 client.once(Events.ClientReady, async (c) => {
   const commands = [
-    new SlashCommandBuilder().setName('comprar').setDescription('Comprar acesso ao GamerOS (Básico ou Pro).').toJSON(),
+    new SlashCommandBuilder().setName('comprar').setDescription('Comprar GamerOS (Panel Básico/Pro ou Instalador Lite/Gamer/Extreme).').toJSON(),
     new SlashCommandBuilder().setName('vender').setDescription('Publicar o painel de vendas neste canal (apenas admins).')
       .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild).toJSON(),
     new SlashCommandBuilder().setName('setup-verificacao').setDescription('Publicar o painel de verificação neste canal (apenas admins).')
@@ -191,9 +231,16 @@ client.on(Events.InteractionCreate, async (interaction) => {
   try {
     if (interaction.isChatInputCommand()) {
       if (interaction.commandName === 'comprar') {
-        await interaction.reply({ flags: MessageFlags.Ephemeral, embeds: [panelEmbed()], components: [buttonsRow()] });
+        await interaction.reply({ flags: MessageFlags.Ephemeral, ...shopMessage() });
       } else if (interaction.commandName === 'vender') {
-        await interaction.channel.send({ embeds: [panelEmbed()], components: [buttonsRow()] });
+        try {
+          if (!interaction.channel) throw new Error('canal indisponível para o bot');
+          await interaction.channel.send(shopMessage());
+        } catch (e) {
+          console.error('vender (publicar painel):', e.message);
+          await interaction.reply({ flags: MessageFlags.Ephemeral, embeds: [errEmbed(`Não consegui publicar a loja NESTE canal (${e.message}).\nNas configurações do canal → **Permissões**, dê ao cargo **GamerOS Loja**: **Ver canal**, **Enviar mensagens**, **Inserir links** e **Anexar arquivos**. Ou rode o /vender em outro canal.`)] });
+          return;
+        }
         await interaction.reply({ flags: MessageFlags.Ephemeral, content: '✅ Painel de vendas publicado neste canal.' });
       } else if (interaction.commandName === 'setup-verificacao') {
         let role;
@@ -216,6 +263,9 @@ client.on(Events.InteractionCreate, async (interaction) => {
     } else if (interaction.isButton()) {
       if (interaction.customId === 'buy_basico') await startPurchase(interaction, 'basico');
       else if (interaction.customId === 'buy_pro') await startPurchase(interaction, 'pro');
+      else if (interaction.customId === 'buy_oslite') await startPurchase(interaction, 'oslite');
+      else if (interaction.customId === 'buy_osgamer') await startPurchase(interaction, 'osgamer');
+      else if (interaction.customId === 'buy_osextreme') await startPurchase(interaction, 'osextreme');
       else if (interaction.customId === 'verify') {
         await interaction.deferReply({ flags: MessageFlags.Ephemeral });
         try {

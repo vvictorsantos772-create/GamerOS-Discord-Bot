@@ -85,9 +85,13 @@ function osButtonsRow() {
 
 // Loja completa: painel (Básico/Pro) + instalador (Lite/Gamer/Extreme).
 // Os botões do instalador só aparecem quando existe o link de download (INSTALLER_DOWNLOAD_URL).
-function shopMessage() {
-  if (!INSTALLER_DOWNLOAD_URL) return { embeds: [panelEmbed()], components: [buttonsRow()] };
-  return { embeds: [panelEmbed(), osEmbed()], components: [buttonsRow(), osButtonsRow()] };
+// produto: 'painel' (Básico/Pro), 'instalador' (Lite/Gamer/Extreme) ou 'tudo' (as duas lojas numa mensagem).
+function shopMessage(produto = 'tudo') {
+  const painel = { embeds: [panelEmbed()], components: [buttonsRow()] };
+  if (produto === 'painel' || !INSTALLER_DOWNLOAD_URL) return painel;
+  const instalador = { embeds: [osEmbed()], components: [osButtonsRow()] };
+  if (produto === 'instalador') return instalador;
+  return { embeds: [...painel.embeds, ...instalador.embeds], components: [...painel.components, ...instalador.components] };
 }
 
 function errEmbed(msg) {
@@ -214,7 +218,13 @@ const client = new Client({ intents: [GatewayIntentBits.Guilds] });
 client.once(Events.ClientReady, async (c) => {
   const commands = [
     new SlashCommandBuilder().setName('comprar').setDescription('Comprar GamerOS (Panel Básico/Pro ou Instalador Lite/Gamer/Extreme).').toJSON(),
-    new SlashCommandBuilder().setName('vender').setDescription('Publicar o painel de vendas neste canal (apenas admins).')
+    new SlashCommandBuilder().setName('vender').setDescription('Publicar a loja neste canal (apenas admins).')
+      .addStringOption((o) => o.setName('produto').setDescription('Qual loja publicar neste canal (padrão: as duas)')
+        .addChoices(
+          { name: 'GamerOS Panel (Básico / Pro)', value: 'painel' },
+          { name: 'Instalador GamerOS (Lite / Gamer / Extreme)', value: 'instalador' },
+          { name: 'As duas juntas', value: 'tudo' },
+        ))
       .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild).toJSON(),
     new SlashCommandBuilder().setName('setup-verificacao').setDescription('Publicar o painel de verificação neste canal (apenas admins).')
       .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild).toJSON(),
@@ -235,7 +245,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
       } else if (interaction.commandName === 'vender') {
         try {
           if (!interaction.channel) throw new Error('canal indisponível para o bot');
-          await interaction.channel.send(shopMessage());
+          await interaction.channel.send(shopMessage(interaction.options.getString('produto') || 'tudo'));
         } catch (e) {
           console.error('vender (publicar painel):', e.message);
           await interaction.reply({ flags: MessageFlags.Ephemeral, embeds: [errEmbed(`Não consegui publicar a loja NESTE canal (${e.message}).\nNas configurações do canal → **Permissões**, dê ao cargo **GamerOS Loja**: **Ver canal**, **Enviar mensagens**, **Inserir links** e **Anexar arquivos**. Ou rode o /vender em outro canal.`)] });
